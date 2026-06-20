@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>التحقق من التحويلات وطلبات الاشتراك - لوحة المدرس | الأمين</title>
+<title>رسائل الاشتراكات - لوحة المدرس | الأمين</title>
 
 <!-- ═══ PWA: تثبيت كتطبيق ═══ -->
 <link rel="manifest" href="manifest.json">
@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="الأمين">
+<meta name="apple-mobile-web-app-title" content="رسائل الاشتراكات">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./app-icon-192.png">
 
@@ -289,6 +289,62 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
 @media(max-width:500px){
   .stats-row{grid-template-columns:1fr 1fr;}
   .content{padding:20px 14px;}
+}
+
+/* ── FLOATING ZOOM CONTROLS ── */
+.zoom-controls {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+  z-index: 9999;
+  direction: ltr;
+  transition: opacity 0.3s, transform 0.3s;
+}
+[data-theme="dark"] .zoom-controls {
+  background: rgba(17, 24, 39, 0.85);
+}
+.zoom-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+.zoom-btn:hover {
+  background: var(--primary);
+  color: white;
+  transform: translateY(-2px);
+  border-color: var(--primary);
+}
+.zoom-btn:active {
+  transform: translateY(0) scale(0.95);
+}
+.zoom-val {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 38px;
+  text-align: center;
+  font-family: monospace;
 }
 </style>
 </head>
