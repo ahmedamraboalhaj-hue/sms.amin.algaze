@@ -307,7 +307,7 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
   </a>
   <div class="topbar-right">
     <span class="teacher-badge">👨‍🏫 مدرس</span>
-    <button class="topbar-btn install-btn" id="installBtn" onclick="installApp()" style="display:none;">📲 تثبيت التطبيق</button>
+    <button class="topbar-btn install-btn" id="installBtn" onclick="installApp()">📲 تثبيت التطبيق</button>
     <a href="../dashboard.html" class="topbar-btn">📊 الداشبورد الرئيسي</a>
     <button class="topbar-btn" onclick="toggleTheme()">🌙</button>
   </div>
@@ -957,10 +957,12 @@ function isStandaloneMode() {
       || window.navigator.standalone === true;
 }
 
+// الزرار ظاهر دايماً في الصفحة. لو التطبيق متثبت بالفعل (Standalone) نخفيه.
+if (isStandaloneMode()) installBtn.style.display = 'none';
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
-  deferredInstallPrompt = e;
-  if (!isStandaloneMode()) installBtn.style.display = 'inline-block';
+  deferredInstallPrompt = e; // نجهز البرومبت الجاهز، الزرار أصلاً ظاهر
 });
 
 window.addEventListener('appinstalled', () => {
