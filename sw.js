@@ -1,10 +1,14 @@
 // ═══ Service Worker - الأمين (لوحة المدرس) ═══
 // مسؤول عن: تفعيل خاصية "تثبيت التطبيق" + تشغيل الصفحة بشكل أساسي بدون نت
 
-const CACHE_NAME = 'alamin-teacher-panel-v1';
+const CACHE_NAME = 'alamin-teacher-panel-v2';
 const APP_SHELL = [
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './app-icon-192.png',
+  './app-icon-512.png',
+  './app-icon-maskable-512.png',
+  './apple-touch-icon.png'
 ];
 
 // عند التثبيت: تخزين الصفحة الأساسية
