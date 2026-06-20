@@ -1,0 +1,33 @@
+{
+  "name": "الأمين - لوحة المدرس",
+  "short_name": "الأمين",
+  "description": "لوحة التحكم والمراجعة - التحقق من التحويلات وطلبات الاشتراك",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f0f7ff",
+  "theme_color": "#00b4d8",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "../ايقونة الواجهه.jpeg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "../ايقونة الواجهه.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "../ايقونة الواجهه.jpeg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>التحقق من التحويلات وطلبات الاشتراك - لوحة المدرس | الأمين</title>
+
+<!-- ═══ PWA: تثبيت كتطبيق ═══ -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00b4d8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="الأمين">
+<link rel="apple-touch-icon" href="../ايقونة الواجهه.jpeg">
+<link rel="icon" href="../ايقونة الواجهه.jpeg">
+
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@700;900&display=swap" rel="stylesheet">
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+<style>
+/* ═══ نفس ديزاين الأمين ═══ */
+:root{
+  --primary:#00b4d8; --primary-dark:#0077b6; --accent:#f5a623;
+  --success:#2ed573; --danger:#ff4757; --warning:#ffa502;
+  --bg:#f0f7ff; --card:#fff; --text:#1a1a2e; --text2:#475569;
+  --border:#e3f4f9; --sidebar-bg:#0f172a; --sidebar-text:#94a3b8;
+}
+[data-theme="dark"]{
+  --bg:#0a0e1a; --card:#111827; --text:#e2e8f0;
+  --text2:#8ba3c0; --border:#1e293b; --sidebar-bg:#020617;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+
+/* ── TOPBAR ── */
+.topbar{
+  background:var(--card);padding:14px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:2px solid var(--border);
+  box-shadow:0 2px 12px rgba(0,0,0,.06);position:sticky;top:0;z-index:50;
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;}
+.logo-icon{
+  width:42px;height:42px;
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;color:white;font-weight:900;overflow:hidden;
+}
+.logo-icon img {width:100%;height:100%;object-fit:cover;display:block;}
+.logo-text{font-size:17px;font-weight:900;color:var(--primary);font-family:'Tajawal',sans-serif;}
+.logo-sub{font-size:11px;color:var(--text2);}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.topbar-btn{
+  padding:8px 14px;border-radius:10px;
+  background:var(--bg);border:2px solid var(--border);
+  cursor:pointer;font-size:13px;font-family:'Cairo',sans-serif;
+  color:var(--text2);font-weight:600;text-decoration:none;
+  transition:all .2s;
+}
+.topbar-btn:hover{border-color:var(--primary);color:var(--primary);}
+.teacher-badge{
+  background:linear-gradient(135deg,#7c3aed,#a855f7);
+  color:white;padding:6px 14px;border-radius:20px;
+  font-size:12px;font-weight:800;
+}
+.install-btn{
+  background:linear-gradient(135deg,var(--accent),#e89312)!important;
+  color:white!important;border:none!important;
+  box-shadow:0 4px 14px rgba(245,166,35,.35);
+  animation:pulseInstall 2s ease-in-out infinite;
+}
+.install-btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(245,166,35,.45);}
+@keyframes pulseInstall{0%,100%{box-shadow:0 4px 14px rgba(245,166,35,.35);}50%{box-shadow:0 4px 20px rgba(245,166,35,.6);}}
+
+/* ── LAYOUT ── */
+.content{max-width:1250px;margin:0 auto;padding:32px 20px;width:100%;}
+
+/* ── PAGE TITLE ── */
+.page-header{margin-bottom:32px;}
+.page-title{font-family:'Tajawal',sans-serif;font-size:28px;font-weight:900;margin-bottom:6px;}
+.page-sub{font-size:14px;color:var(--text2);}
+
+/* ── STATS ROW ── */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px;}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:20px;display:flex;align-items:center;gap:14px;
+  box-shadow:0 4px 16px rgba(0,0,0,.04);transition:transform .2s;
+}
+.stat-card:hover{transform:translateY(-2px);}
+.stat-icon{width:50px;height:50px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.stat-val{font-size:26px;font-weight:900;font-family:'Tajawal',sans-serif;}
+.stat-label{font-size:12px;color:var(--text2);margin-top:2px;}
+
+/* ── MAIN GRID ── */
+.main-grid{display:grid;grid-template-columns:1.1fr 1.9fr;gap:24px;}
+
+/* ── CARD ── */
+.card{
+  background:var(--card);border:1px solid var(--border);border-radius:20px;
+  overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.05);
+}
+.card-head{
+  padding:20px 24px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-title{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;}
+.card-body{padding:24px;}
+
+/* ── SMS INPUT ZONE ── */
+.sms-zone{
+  border:2px dashed var(--border);border-radius:14px;
+  padding:20px;background:var(--bg);
+  transition:all .2s;margin-bottom:18px;position:relative;
+}
+.sms-zone:focus-within{border-color:var(--primary);border-style:solid;background:var(--card);}
+.sms-zone-label{
+  font-size:13px;font-weight:800;margin-bottom:10px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.sms-hint{font-size:11px;color:var(--text2);font-weight:400;}
+.sms-ta{
+  width:100%;border:none;background:transparent;
+  font-family:'Cairo',sans-serif;font-size:14px;color:var(--text);
+  outline:none;resize:none;min-height:110px;line-height:1.8;
+  direction:auto;
+}
+.sms-ta::placeholder{color:var(--text2);}
+
+/* ── PARSED BOX ── */
+.parsed-box{
+  display:none;border-radius:12px;padding:14px 16px;
+  background:linear-gradient(135deg,rgba(0,180,216,.08),rgba(0,119,182,.04));
+  border:1px solid rgba(0,180,216,.2);margin-bottom:18px;
+}
+.parsed-box.show{display:block;}
+.parsed-box-title{font-size:12px;color:var(--primary);font-weight:800;margin-bottom:10px;letter-spacing:.4px;}
+.parsed-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid rgba(0,180,216,.1);font-size:13px;
+}
+.parsed-row:last-child{border-bottom:none;}
+.parsed-key{color:var(--text2);}
+.parsed-val{
+  font-weight:800;font-size:14px;padding:2px 10px;border-radius:6px;
+  background:var(--bg);
+}
+.parsed-val.ok{color:var(--success);}
+.parsed-val.miss{color:var(--warning);}
+
+/* ── BTN ── */
+.btn{
+  padding:13px 20px;border:none;border-radius:12px;
+  font-family:'Cairo',sans-serif;font-weight:800;font-size:15px;
+  cursor:pointer;transition:all .25s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark));
+  color:white;width:100%;
+  box-shadow:0 6px 20px rgba(0,119,182,.25);
+}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,119,182,.35);}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:8px;font-weight:700;}
+.btn-success{background:linear-gradient(135deg,#10b981,#059669);color:white;}
+.btn-success:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,185,129,0.2);}
+.btn-danger{background:linear-gradient(135deg,#ef4444,#dc2626);color:white;}
+.btn-danger:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(239,68,68,0.2);}
+.btn-ghost{background:var(--bg);color:var(--text2);border:2px solid var(--border);}
+.btn-ghost:hover{border-color:var(--primary);color:var(--primary);}
+
+.spinner{width:18px;height:18px;border:3px solid rgba(255,255,255,.4);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;display:none;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── RESULT INLINE ── */
+.result-inline{
+  display:none;border-radius:14px;padding:20px;margin-top:18px;
+  animation:fadeIn .3s ease;
+}
+.result-inline.show{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.result-inline.success{background:#d1fae5;border:2px solid #34d399;}
+.result-inline.error{background:#fee2e2;border:2px solid #f87171;}
+.result-inline.warning{background:#fef3c7;border:2px solid #fbbf24;}
+.result-inline.info{background:#dbeafe;border:2px solid #60a5fa;}
+.res-icon{font-size:36px;margin-bottom:8px;text-align:center;}
+.res-title{font-size:17px;font-weight:900;text-align:center;margin-bottom:12px;}
+.result-inline.success .res-title{color:#064e3b;}
+.result-inline.error   .res-title{color:#7f1d1d;}
+.result-inline.warning .res-title{color:#78350f;}
+.result-inline.info    .res-title{color:#1e3a8a;}
+.res-detail{
+  background:rgba(255,255,255,.65);border-radius:10px;padding:12px 14px;
+  margin-bottom:12px;
+}
+.res-detail-row{
+  display:flex;justify-content:space-between;padding:5px 0;
+  border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;
+}
+.res-detail-row:last-child{border-bottom:none;}
+.res-dk{color:#6b7280;}
+.res-dv{font-weight:800;color:#111827;}
+.res-dv.red{color:#dc2626;}
+.res-dv.green{color:#059669;}
+.res-msg{font-size:13px;line-height:1.7;text-align:center;margin-bottom:14px;}
+.res-actions{display:flex;gap:10px;}
+
+/* ── HISTORY TABLE ── */
+.history-table{width:100%;border-collapse:collapse;font-size:13px;}
+.history-table th{
+  background:var(--bg);padding:12px 14px;
+  text-align:right;color:var(--text2);font-weight:700;
+  border-bottom:2px solid var(--border);
+}
+.history-table td{padding:14px 14px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.history-table tr:last-child td{border-bottom:none;}
+.history-table tr:hover td{background:rgba(0,180,216,.02);}
+
+.status-badge{
+  display:inline-block;padding:5px 11px;border-radius:20px;
+  font-size:11px;font-weight:800;text-align:center;
+}
+.status-badge.approved{background:#d1fae5;color:#065f46;}
+.status-badge.pending{background:#fef3c7;color:#92400e;}
+.status-badge.rejected{background:#fee2e2;color:#7f1d1d;}
+.status-badge.manual_review{background:#ede9fe;color:#4c1d95;}
+
+.amount-chip{
+  background:var(--bg);border:1px solid var(--border);
+  padding:3px 10px;border-radius:6px;font-weight:800;font-family:monospace;
+}
+
+/* ── EMPTY STATE ── */
+.empty-state{padding:40px;text-align:center;color:var(--text2);}
+.empty-state .icon{font-size:48px;margin-bottom:12px;}
+
+/* ── MANUAL SECTION ── */
+.section-divider{
+  display:flex;align-items:center;gap:12px;margin:18px 0;
+  font-size:12px;color:var(--text2);font-weight:600;
+}
+.section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border);}
+.field-group{margin-bottom:14px;}
+.field-label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;}
+.field-input{
+  width:100%;padding:11px 14px;border:2px solid var(--border);border-radius:11px;
+  font-family:'Cairo',sans-serif;font-size:14px;background:var(--card);color:var(--text);
+  outline:none;transition:border .2s;
+}
+.field-input:focus{border-color:var(--primary);}
+
+/* ── NOTIFICATION TOAST ── */
+.toast{
+  position:fixed;bottom:24px;left:24px;
+  background:#0f172a;color:white;
+  padding:14px 20px;border-radius:14px;
+  font-size:14px;font-weight:700;
+  box-shadow:0 8px 32px rgba(0,0,0,.25);
+  transform:translateY(100px);opacity:0;
+  transition:all .35s cubic-bezier(.34,1.56,.64,1);
+  z-index:9999;display:flex;align-items:center;gap:10px;max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success-toast{background:linear-gradient(135deg,#059669,#047857);}
+.toast.error-toast{background:linear-gradient(135deg,#dc2626,#b91c1c);}
+
+/* ── FILTER TABS ── */
+.filter-tabs{
+  display:flex;gap:8px;margin-bottom:16px;padding:0 14px;
+}
+.filter-tab{
+  padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;
+  border:1px solid var(--border);background:var(--card);color:var(--text2);
+  cursor:pointer;transition:all .2s;
+}
+.filter-tab.active{
+  background:var(--primary);color:white;border-color:var(--primary);
+}
+
+@media(max-width:960px){
+  .main-grid{grid-template-columns:1fr;}
+  .stats-row{grid-template-columns:repeat(2,1fr);}
+}
+@media(max-width:500px){
+  .stats-row{grid-template-columns:1fr 1fr;}
+  .content{padding:20px 14px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ TOPBAR ═══ -->
+<div class="topbar">
+  <a href="../dashboard.html" class="logo">
+    <div class="logo-icon">
+      <img src="../ايقونة الواجهه.jpeg" alt="الأمين">
+    </div>
+    <div>
+      <div class="logo-text">الأمين</div>
+      <div class="logo-sub">لوحة التحكم والمراجعة</div>
+    </div>
+  </a>
+  <div class="topbar-right">
+    <span class="teacher-badge">👨‍🏫 مدرس</span>
+    <button class="topbar-btn install-btn" id="installBtn" onclick="installApp()" style="display:none;">📲 تثبيت التطبيق</button>
+    <a href="../dashboard.html" class="topbar-btn">📊 الداشبورد الرئيسي</a>
+    <button class="topbar-btn" onclick="toggleTheme()">🌙</button>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div class="page-title">📩 مراجعة طلبات الدفع والاشتراك</div>
+    <div class="page-sub">يتم جلب طلبات الطلاب تلقائياً من قاعدة البيانات. يمكنك لصق رسالة Vodafone Cash لمطابقة الطلب وتفعيل الكورس فوراً.</div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#e0f2fe;">⏳</div>
+      <div>
+        <div class="stat-val" id="statPending">0</div>
+        <div class="stat-label">قيد المراجعة</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#ede9fe;">🔮</div>
+      <div>
+        <div class="stat-val" id="statManualReview">0</div>
+        <div class="stat-label">تحتاج مراجعة يدوية</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#f0fdf4;">✅</div>
+      <div>
+        <div class="stat-val" id="statApproved">0</div>
+        <div class="stat-label">تم تفعيلها</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#fee2e2;">❌</div>
+      <div>
+        <div class="stat-val" id="statRejected">0</div>
+        <div class="stat-label">طلب مرفوض</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- ════ VERIFY CARD ════ -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">📋 مطابقة رسالة الدفع تلقائياً</div>
+        <div style="font-size:12px;color:var(--text2);">تحليل ومطابقة فورية</div>
+      </div>
+      <div class="card-body">
+
+        <!-- SMS TEXTAREA -->
+        <div class="sms-zone">
+          <div class="sms-zone-label">
+            <span>📱 نص رسالة التحويل (SMS)</span>
+            <span class="sms-hint">فودافون كاش / وينساب</span>
+          </div>
+          <textarea
+            class="sms-ta"
+            id="smsInput"
+            placeholder="الصق هنا نص رسالة التحويل الواردة على هاتفك...
+
+أمثلة:
+▸ تم استلام مبلغ 500 جنيه من رقم 01012345678...
+▸ Received EGP 150 from 00201025876738..."
+            oninput="onSmsInput()">
+          </textarea>
+        </div>
+
+        <!-- PARSED PREVIEW -->
+        <div class="parsed-box" id="parsedBox">
+          <div class="parsed-box-title">⚡ البيانات المستخرجة من الرسالة</div>
+          <div class="parsed-row">
+            <span class="parsed-key">📱 رقم المرسِل</span>
+            <span class="parsed-val" id="pPhone">—</span>
+          </div>
+          <div class="parsed-row">
+            <span class="parsed-key">💰 المبلغ</span>
+            <span class="parsed-val" id="pAmount">—</span>
+          </div>
+        </div>
+
+        <!-- MANUAL INPUTS -->
+        <div class="section-divider">أو ابحث يدوياً</div>
+        <div class="field-group">
+          <label class="field-label">📱 رقم التليفون المحول منه</label>
+          <input class="field-input" id="manPhone" placeholder="01xxxxxxxxx" dir="ltr" oninput="onManualInput()">
+        </div>
+        <div class="field-group">
+          <label class="field-label">💰 المبلغ</label>
+          <input class="field-input" id="manAmount" type="number" placeholder="مثال: 500" oninput="onManualInput()">
+        </div>
+
+        <!-- VERIFY BTN -->
+        <button class="btn btn-primary" id="btnVerify" onclick="doVerify()" disabled>
+          <span class="spinner" id="spinner"></span>
+          <span id="btnTxt">🔍 تحقق ومطابقة تلقائية</span>
+        </button>
+
+        <!-- RESULT -->
+        <div class="result-inline" id="resultBox">
+          <div class="res-icon" id="rIcon"></div>
+          <div class="res-title" id="rTitle"></div>
+          <div class="res-detail" id="rDetail" style="display:none;"></div>
+          <div class="res-msg" id="rMsg"></div>
+          <div class="res-actions">
+            <button class="btn btn-ghost btn-sm" style="flex:1" onclick="resetVerify()">🔄 تنظيف الحقول</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ════ HISTORY CARD ════ -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">📥 طلبات الاشتراك المستلمة</div>
+        <div style="font-size:12px;color:var(--text2);" id="requestsCount">جاري التحميل...</div>
+      </div>
+      
+      <!-- Filter Tabs -->
+      <div class="filter-tabs" style="margin-top: 14px;">
+        <button class="filter-tab active" onclick="setFilter('all')">الكل</button>
+        <button class="filter-tab" onclick="setFilter('pending')">قيد المراجعة</button>
+        <button class="filter-tab" onclick="setFilter('manual_review')">تحتاج مراجعة ⚠️</button>
+        <button class="filter-tab" onclick="setFilter('approved')">تم التفعيل</button>
+        <button class="filter-tab" onclick="setFilter('rejected')">المرفوضة</button>
+      </div>
+
+      <div class="card-body" style="padding:0;overflow-x:auto;max-height:600px;overflow-y:auto;">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>الطالب / الكود</th>
+              <th>الكورس المطلوب</th>
+              <th>الرقم المحول منه</th>
+              <th>المبلغ</th>
+              <th>التاريخ</th>
+              <th>الحالة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr>
+              <td colspan="7">
+                <div class="empty-state">
+                  <div class="icon">🔄</div>
+                  <p>جاري الاتصال بقاعدة البيانات وجلب الطلبات...</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ═════════════════════════════════════════
+     FIREBASE + LOGIC
+═════════════════════════════════════════ -->
+<script>
+// ── Firebase Init ──────────────────────────────────────────
+const firebaseConfig = {
+  apiKey:            "AIzaSyCoUAGpTJANr-voTNxvEIlos2I8w_1kXtA",
+  authDomain:        "yghjni.firebaseapp.com",
+  projectId:         "yghjni",
+  storageBucket:     "yghjni.firebasestorage.app",
+  messagingSenderId: "629167303662",
+  appId:             "1:629167303662:web:91069e95be3ac626c13cff",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ── State ──────────────────────────────────────────────────
+let parsed = { phone: null, amount: null };
+let paymentRequests = [];
+let coursesList = [];
+let coursesMap = {}; // mapping courseId -> courseTitle
+let studentsCache = {}; // caching student info to avoid repeated reads
+let currentFilter = 'all';
+
+// ── Normalize Phone ────────────────────────────────────────
+function normalizePaymentPhone(phone) {
+  let value = String(phone || '').replace(/[^\d+]/g, '');
+  if (value.startsWith('+20')) value = '0' + value.slice(3);
+  if (value.startsWith('0020')) value = '0' + value.slice(4);
+  if (value.startsWith('20') && value.length === 12) value = '0' + value.slice(2);
+  return value;
+}
+
+// ── SMS PARSER ─────────────────────────────────────────────
+function parseSms(txt) {
+  let phone = null, amount = null;
+
+  // === استخراج رقم التليفون ===
+  const phoneRules = [
+    /من\s+رقم\s+(\d{11})/,           // "من رقم 01033016065"
+    /from\s+(002\d{11}|\d{11})/i,    // "from 00201025876738"
+    /(002\d{11})/,                    // رقم دولي مصري
+    /(\b01[0-9]{9}\b)/,               // رقم مصري عادي
+  ];
+  for (const r of phoneRules) {
+    const m = txt.match(r);
+    if (m) { phone = m[1].replace(/^0020/, '0'); break; }
+  }
+
+  // === استخراج المبلغ ===
+  const amountRules = [
+    /مبلغ\s+([\d,]+(?:\.\d+)?)\s*جنيه/,          // فودافون عربي
+    /(?:EGP|Received EGP)\s*([\d,]+(?:\.\d+)?)/i, // وينساب
+    /استلام\s+مبلغ\s+([\d,]+)/,
+    /([\d,]+(?:\.\d{1,2})?)\s*(?:جنيه|ج\.م)/i,
+  ];
+  for (const r of amountRules) {
+    const m = txt.match(r);
+    if (m) { amount = m[1].replace(/,/g, ''); break; }
+  }
+
+  return { phone, amount };
+}
+
+// ── Load Courses ───────────────────────────────────────────
+async function loadCourses() {
+  try {
+    const doc = await db.collection('platform_data').doc('courses_list').get();
+    if (doc.exists && Array.isArray(doc.data().items)) {
+      coursesList = doc.data().items;
+      coursesList.forEach(course => {
+        coursesMap[String(course.id)] = course.title || course.name;
+      });
+      console.log('Courses loaded:', coursesList.length);
+    }
+  } catch (e) {
+    console.error('Failed to load courses:', e);
+  }
+}
+
+// ── Fetch Student Info with Cache ─────────────────────────
+async function getStudentData(studentId) {
+  if (studentsCache[studentId]) return studentsCache[studentId];
+  try {
+    const doc = await db.collection('students').doc(studentId).get();
+    if (doc.exists) {
+      studentsCache[studentId] = doc.data();
+      return doc.data();
+    }
+  } catch (e) {
+    console.error('Error fetching student details:', e);
+  }
+  return { name: 'طالب غير معروف', qrCode: studentId || '—' };
+}
+
+// ── Realtime Listener for Payment Requests ─────────────────
+function listenToPaymentRequests() {
+  db.collection('paymentRequests')
+    .orderBy('createdAt', 'desc')
+    .onSnapshot(async (snapshot) => {
+      const requests = [];
+      const studentPromises = [];
+      
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const req = { id: doc.id, ...data };
+        requests.push(req);
+        
+        // جلب بيانات الطالب بشكل متوازي لسرعة العرض
+        if (req.studentId) {
+          studentPromises.push(
+            getStudentData(req.studentId).then(student => {
+              req.studentName = student.name || 'طالب غير معروف';
+              req.studentCode = student.qrCode || req.studentId;
+            })
+          );
+        }
+      });
+      
+      // انتظار جلب كل الطلاب
+      await Promise.all(studentPromises);
+      
+      paymentRequests = requests;
+      renderTable();
+      updateStats();
+    }, (error) => {
+      console.error('Firestore listen error:', error);
+      showToast('❌ خطأ في تحميل البيانات لحظياً', 'error-toast');
+    });
+}
+
+// ── Filter Selection ───────────────────────────────────────
+function setFilter(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-tab').forEach(tab => {
+    tab.classList.remove('active');
+  });
+  event.target.classList.add('active');
+  renderTable();
+}
+
+// ── Render Requests Table ──────────────────────────────────
+function renderTable() {
+  const tbody = document.getElementById('historyBody');
+  const countEl = document.getElementById('requestsCount');
+  
+  const filtered = paymentRequests.filter(req => {
+    if (currentFilter === 'all') return true;
+    return req.status === currentFilter;
+  });
+  
+  countEl.textContent = `العدد: ${filtered.length} طلب`;
+  
+  if (!filtered.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7">
+          <div class="empty-state">
+            <div class="icon">📭</div>
+            <p>لا توجد طلبات اشتراك في هذا القسم حالياً</p>
+          </div>
+        </td>
+      </tr>`;
+    return;
+  }
+  
+  const statusLabels = {
+    pending: ['pending', 'قيد المراجعة ⏳'],
+    approved: ['approved', 'تم التفعيل ✅'],
+    rejected: ['rejected', 'مرفوض ❌'],
+    manual_review: ['manual_review', 'مراجعة يدوية ⚠️']
+  };
+  
+  tbody.innerHTML = filtered.map(req => {
+    const [statusCls, statusText] = statusLabels[req.status] || ['pending', req.status];
+    const courseName = coursesMap[String(req.courseId)] || req.courseId || 'كورس غير معروف';
+    const dateStr = req.createdAt ? new Date(req.createdAt.seconds * 1000).toLocaleString('ar-EG', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    }) : 'قيد المعالجة...';
+    
+    // أزرار التحكم بناءً على الحالة
+    let actionButtons = '—';
+    if (req.status === 'pending' || req.status === 'manual_review') {
+      actionButtons = `
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm btn-success" onclick="approveRequest('${req.id}', '${req.studentId}', '${req.courseId}', ${req.amountNumber || 0}, '${req.phone || ''}')">✅ قبول</button>
+          <button class="btn btn-sm btn-danger" onclick="rejectRequest('${req.id}')">❌ رفض</button>
+        </div>
+      `;
+    }
+    
+    return `
+      <tr id="req_row_${req.id}">
+        <td>
+          <div style="font-weight:800; color:var(--text);">${req.studentName || '—'}</div>
+          <div style="font-size:11px; color:var(--text2); font-family:monospace;">كود: ${req.studentCode || '—'}</div>
+        </td>
+        <td><span style="font-weight:700; color:var(--primary-dark);">${courseName}</span></td>
+        <td dir="ltr" style="font-size:12px; font-family:monospace; font-weight:700;">${req.phone || '—'}</td>
+        <td><span class="amount-chip">${req.amountNumber || req.amount || '0'} ج.م</span></td>
+        <td style="font-size:11px; color:var(--text2);">${dateStr}</td>
+        <td><span class="status-badge ${statusCls}">${statusText}</span></td>
+        <td>${actionButtons}</td>
+      </tr>`;
+  }).join('');
+}
+
+// ── Update Statistics Cards ───────────────────────────────
+function updateStats() {
+  const pending = paymentRequests.filter(r => r.status === 'pending').length;
+  const manual = paymentRequests.filter(r => r.status === 'manual_review').length;
+  const approved = paymentRequests.filter(r => r.status === 'approved').length;
+  const rejected = paymentRequests.filter(r => r.status === 'rejected').length;
+  
+  document.getElementById('statPending').textContent = pending;
+  document.getElementById('statManualReview').textContent = manual;
+  document.getElementById('statApproved').textContent = approved;
+  document.getElementById('statRejected').textContent = rejected;
+}
+
+// ── Approve & Activate Course ──────────────────────────────
+async function approveRequest(requestId, studentId, courseId, amount, phone) {
+  if (!confirm('هل أنت متأكد من تفعيل الكورس لهذا الطالب؟')) return;
+  
+  setLoading(true);
+  try {
+    // 1. تفعيل الكورس المطلوب للطالب فقط
+    await db.collection('students').doc(studentId).update({
+      enrolledCourses: firebase.firestore.FieldValue.arrayUnion(courseId),
+      pendingCourseId: firebase.firestore.FieldValue.delete(),
+      [`payments.${courseId}`]: {
+        amount: parseFloat(amount) || 0,
+        senderPhone: phone || '—',
+        courseId,
+        verifiedAt: new Date().toISOString(),
+        verifiedBy: 'teacher',
+        status: 'approved',
+      }
+    });
+
+    // 2. تحديث حالة الطلب إلى مقبول
+    await db.collection('paymentRequests').doc(requestId).update({
+      status: 'approved',
+      verifiedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    
+    showToast('✅ تم تفعيل الكورس للطالب بنجاح!', 'success-toast');
+    setLoading(false);
+  } catch (e) {
+    console.error('Approval failed:', e);
+    showToast('❌ حدث خطأ أثناء تفعيل الكورس', 'error-toast');
+    setLoading(false);
+  }
+}
+
+// ── Reject Request ─────────────────────────────────────────
+async function rejectRequest(requestId) {
+  if (!confirm('هل أنت متأكد من رفض هذا الطلب؟')) return;
+  
+  setLoading(true);
+  try {
+    await db.collection('paymentRequests').doc(requestId).update({
+      status: 'rejected',
+      rejectedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    
+    showToast('❌ تم رفض الطلب بنجاح', 'success-toast');
+    setLoading(false);
+  } catch (e) {
+    console.error('Rejection failed:', e);
+    showToast('❌ حدث خطأ أثناء معالجة الرفض', 'error-toast');
+    setLoading(false);
+  }
+}
+
+// ── Input Event Handlers ────────────────────────────────────
+function onSmsInput() {
+  const txt = document.getElementById('smsInput').value.trim();
+  if (!txt) { hideParsed(); syncBtn(); return; }
+  parsed = parseSms(txt);
+  renderParsed(parsed);
+  syncBtn();
+}
+
+function onManualInput() { 
+  syncBtn(); 
+}
+
+// ── Render Parsed SMS Details ──
+function renderParsed({ phone, amount }) {
+  const el = document.getElementById('parsedBox');
+  const elP = document.getElementById('pPhone');
+  const elA = document.getElementById('pAmount');
+  
+  elP.textContent = phone || '⚠️ غير واضح';
+  elA.textContent = amount ? `${amount} جنيه` : '⚠️ غير واضح';
+  elP.className = 'parsed-val ' + (phone ? 'ok' : 'miss');
+  elA.className = 'parsed-val ' + (amount ? 'ok' : 'miss');
+  el.classList.add('show');
+}
+
+function hideParsed() {
+  document.getElementById('parsedBox').classList.remove('show');
+  parsed = { phone: null, amount: null };
+}
+
+function syncBtn() {
+  const hasAuto = parsed.phone && parsed.amount;
+  const manPhone = document.getElementById('manPhone').value.trim();
+  const manAmount = document.getElementById('manAmount').value.trim();
+  const hasManual = manPhone.length >= 10 && manAmount.length > 0;
+  document.getElementById('btnVerify').disabled = !(hasAuto || hasManual);
+}
+
+// ── Auto matching engine ──────────────────────────────────
+async function doVerify() {
+  let phone = parsed.phone;
+  let amount = parsed.amount;
+
+  const manPhone = document.getElementById('manPhone').value.trim();
+  const manAmount = document.getElementById('manAmount').value.trim();
+
+  if (!phone && manPhone) phone = manPhone;
+  if (!amount && manAmount) amount = manAmount;
+
+  const amountNum = parseFloat(amount);
+  if (!phone || isNaN(amountNum)) {
+    showToast('❌ تأكد من استخراج الرقم والمبلغ أولاً', 'error-toast');
+    return;
+  }
+
+  setLoading(true);
+  const normalizedSearchPhone = normalizePaymentPhone(phone);
+  
+  console.log('Searching for matches with phone:', normalizedSearchPhone, 'and amount:', amountNum);
+  
+  // 1. البحث في الطلبات قيد الانتظار أو المراجعة اليدوية لمطابقتها
+  const activeRequests = paymentRequests.filter(r => r.status === 'pending' || r.status === 'manual_review');
+  
+  // مطابقة كاملة
+  let matchedRequest = activeRequests.find(r => {
+    const reqPhoneNorm = normalizePaymentPhone(r.phone);
+    return reqPhoneNorm === normalizedSearchPhone && parseFloat(r.amountNumber) === amountNum;
+  });
+  
+  if (matchedRequest) {
+    // ✅ تطابق كامل -> تفعيل تلقائي
+    try {
+      // 1. تفعيل الكورس المطلوب فقط للطالب
+      await db.collection('students').doc(matchedRequest.studentId).update({
+        enrolledCourses: firebase.firestore.FieldValue.arrayUnion(matchedRequest.courseId),
+        pendingCourseId: firebase.firestore.FieldValue.delete(),
+        [`payments.${matchedRequest.courseId}`]: {
+          amount: amountNum,
+          senderPhone: phone,
+          courseId: matchedRequest.courseId,
+          verifiedAt: new Date().toISOString(),
+          verifiedBy: 'auto_sms_verifier',
+          status: 'approved',
+        }
+      });
+
+      // 2. تحديث الطلب في Firestore
+      await db.collection('paymentRequests').doc(matchedRequest.id).update({
+        status: 'approved',
+        verifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        verificationType: 'auto_sms'
+      });
+      
+      const courseTitle = coursesMap[String(matchedRequest.courseId)] || matchedRequest.courseId;
+      showResult('success', '🎉', 'تم المطابقة والتفعيل تلقائياً!', [
+        ['اسم الطالب', matchedRequest.studentName],
+        ['الكورس المفعل', courseTitle],
+        ['رقم المحفظة', phone],
+        ['المبلغ المطابق', `${amountNum} ج.م`],
+      ], 'تم التعرف على الطلب وتفعيل الكورس المطلوب للطالب بنجاح! 🚀');
+      
+      showToast('✅ تم التفعيل التلقائي بنجاح!', 'success-toast');
+    } catch (err) {
+      console.error('Auto activation failed:', err);
+      showToast('❌ فشل التفعيل التلقائي للطالب المكتشف', 'error-toast');
+    }
+  } else {
+    // ❌ لا يوجد تطابق كامل -> تحويل الحالات القريبة أو المشتبه بها إلى مراجعة يدوية
+    const partialMatches = activeRequests.filter(r => {
+      const reqPhoneNorm = normalizePaymentPhone(r.phone);
+      return reqPhoneNorm === normalizedSearchPhone || parseFloat(r.amountNumber) === amountNum;
+    });
+    
+    if (partialMatches.length > 0) {
+      const batch = db.batch();
+      partialMatches.forEach(req => {
+        const ref = db.collection('paymentRequests').doc(req.id);
+        batch.update(ref, { status: 'manual_review', autoVerificationNote: 'مستخرج من رسالة SMS غير متطابقة بالكامل' });
+      });
+      
+      try {
+        await batch.commit();
+        showResult('warning', '⚠️', 'تطابق جزئي - يحتاج مراجعة يدوية', 
+          partialMatches.map(r => [`طلب الطالب: ${r.studentName}`, `رقم: ${r.phone} / مبلغ: ${r.amountNumber} ج.م`]),
+          'لم نجد تطابقاً كاملاً. تم تحويل الطلبات المشابهة إلى "تحتاج مراجعة يدوية" لتدقيقها يدوياً بواسطة الأزرار.');
+        showToast('⚠️ تم تحويل الطلبات المشابهة للمراجعة اليدوية', 'error-toast');
+      } catch (batchErr) {
+        console.error('Batch update failed:', batchErr);
+      }
+    } else {
+      showResult('error', '🔍', 'لا يوجد أي طلب مطابق', [
+        ['الرقم المدخل', phone],
+        ['المبلغ المستخرج', `${amountNum} ج.م`],
+      ], 'لم يتم العثور على أي طلب اشتراك يحمل هذا الرقم أو هذا المبلغ قيد المراجعة. تأكد من إرسال الطالب للطلب أولاً.');
+    }
+  }
+  
+  setLoading(false);
+}
+
+// ── UI HELPERS ─────────────────────────────────────────────
+function showResult(type, icon, title, rows, msg) {
+  const box = document.getElementById('resultBox');
+  document.getElementById('rIcon').textContent  = icon;
+  document.getElementById('rTitle').textContent = title;
+  document.getElementById('rMsg').textContent   = msg;
+
+  const det = document.getElementById('rDetail');
+  if (rows.length) {
+    det.innerHTML = rows.map(([k,v])=>`
+      <div class="res-detail-row">
+        <span class="res-dk">${k}</span>
+        <span class="res-dv">${v}</span>
+      </div>`).join('');
+    det.style.display = 'block';
+  } else {
+    det.style.display = 'none';
+  }
+
+  box.className = `result-inline show ${type}`;
+}
+
+function resetVerify() {
+  document.getElementById('resultBox').className = 'result-inline';
+  document.getElementById('smsInput').value = '';
+  document.getElementById('manPhone').value = '';
+  document.getElementById('manAmount').value = '';
+  parsed = { phone:null, amount:null };
+  hideParsed();
+  syncBtn();
+}
+
+function setLoading(on) {
+  const btn = document.getElementById('btnVerify');
+  document.getElementById('spinner').style.display = on ? 'block' : 'none';
+  document.getElementById('btnTxt').textContent = on ? 'جاري الفحص والمطابقة...' : '🔍 تحقق ومطابقة تلقائية';
+  btn.disabled = on;
+}
+
+let toastTimer;
+function showToast(msg, cls='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast show ${cls}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  localStorage.setItem('alamin-theme', dark ? 'light' : 'dark');
+}
+
+const saved = localStorage.getItem('alamin-theme');
+if (saved) document.documentElement.setAttribute('data-theme', saved);
+
+// ── PWA: تثبيت التطبيق ───────────────────────────────────────
+let deferredInstallPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+function isStandaloneMode() {
+  return window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (!isStandaloneMode()) installBtn.style.display = 'inline-block';
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  installBtn.style.display = 'none';
+  showToast('🎉 تم تثبيت التطبيق على جهازك بنجاح!', 'success-toast');
+});
+
+async function installApp() {
+  // Chrome / Edge / Android: عندنا برومبت تثبيت جاهز
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (choice.outcome === 'accepted') {
+      installBtn.style.display = 'none';
+    }
+    return;
+  }
+
+  // iOS Safari: مفيش API تثبيت تلقائي، نوضح الخطوات يدوياً
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua);
+  const isSafari = isIOS && /safari/i.test(ua) && !/crios|fxios/i.test(ua);
+
+  if (isIOS) {
+    showResult('info', '📲', 'إضافة التطبيق على آيفون/آيباد', [], 
+      isSafari
+      ? 'لتثبيت التطبيق: اضغط على زر "المشاركة" ⬆️ في شريط المتصفح، ثم اختر "إضافة إلى الشاشة الرئيسية".'
+      : 'افتح هذه الصفحة من متصفح Safari ثم اضغط زر "المشاركة" واختر "إضافة إلى الشاشة الرئيسية".');
+  } else if (isStandaloneMode()) {
+    showToast('✅ التطبيق مثبت بالفعل على جهازك', 'success-toast');
+  } else {
+    showToast('ℹ️ متصفحك لا يدعم التثبيت التلقائي حالياً، أو تم تثبيت التطبيق من قبل', 'error-toast');
+  }
+}
+
+// تسجيل الـ Service Worker (مطلوب لإمكانية التثبيت)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => {
+      console.warn('Service worker registration failed:', err);
+    });
+  });
+}
+
+// ── INIT ───────────────────────────────────────────────────
+async function init() {
+  await loadCourses();
+  listenToPaymentRequests();
+}
+
+init();
+</script>
+</body>
+</html>
