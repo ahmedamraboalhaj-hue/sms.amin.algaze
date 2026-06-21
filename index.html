@@ -18,6 +18,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@700;900&display=swap" rel="stylesheet">
 
 <!-- Firebase SDK -->
+<!-- auto-activate: توليد كود السنتر وربط السيستم -->
+<script src="auto-activate.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
@@ -409,6 +411,20 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
     </div>
   </div>
 
+  <!-- MAIN TABS -->
+  <div class="main-tabs">
+    <button class="main-tab active" id="tabCourses" onclick="switchTab('courses')">
+      📱 رسائل الكورسات
+      <span class="tab-badge" id="badgeCourses">0</span>
+    </button>
+    <button class="main-tab" id="tabBookings" onclick="switchTab('bookings')">
+      📋 طلبات الحجز
+      <span class="tab-badge" id="badgeBookings">0</span>
+    </button>
+  </div>
+
+  <!-- TAB: الكورسات -->
+  <div class="tab-panel active" id="panelCourses">
   <!-- MAIN GRID -->
   <div class="main-grid">
 
@@ -527,6 +543,49 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);min-h
 
   </div>
 </div>
+
+  </div><!-- /main-grid -->
+  </div><!-- /panelCourses -->
+
+  <!-- TAB: الحجز -->
+  <div class="tab-panel" id="panelBookings">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div class="card-title">📋 طلبات الحجز الواردة</div>
+        <div style="font-size:12px;color:var(--text2)" id="bkCount">جاري التحميل...</div>
+      </div>
+      <div class="card-body" style="padding-top:16px">
+        <div class="bk-filters">
+          <button class="bk-filter active" onclick="setBkFilter('all')">الكل</button>
+          <button class="bk-filter" onclick="setBkFilter('pending')">⏳ قيد المراجعة</button>
+          <button class="bk-filter" onclick="setBkFilter('approved')">✅ تم التفعيل</button>
+          <button class="bk-filter" onclick="setBkFilter('rejected')">❌ مرفوض</button>
+        </div>
+        <div style="overflow-x:auto;max-height:650px;overflow-y:auto;">
+          <table class="bk-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>الطالب</th>
+                <th>السنة / المجموعة</th>
+                <th>المواعيد</th>
+                <th>رقم الطلب</th>
+                <th>كود العملية</th>
+                <th>المبلغ</th>
+                <th>الحالة / الكود</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="bkBody">
+              <tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text2)">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div><!-- /panelBookings -->
+
+</div><!-- /container -->
 
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
@@ -725,10 +784,16 @@ function renderTable() {
     return `
       <tr id="req_row_${req.id}">
         <td>
-          <div style="font-weight:800; color:var(--text);">${req.studentName || '—'}</div>
-          <div style="font-size:11px; color:var(--text2); font-family:monospace;">كود: ${req.studentCode || '—'}</div>
+          <div style="font-weight:800; color:var(--text);">${req.fullName || req.studentName || '—'}</div>
+          <div style="font-size:11px; color:var(--text2); font-family:monospace;">
+            ${req.centerCode ? '🔑 ' + req.centerCode : (req.studentCode ? 'كود: ' + req.studentCode : '—')}
+          </div>
+          ${req.source === 'booking_form' ? '<div style="font-size:10px;color:#7c3aed;font-weight:800;">📋 حجز جديد</div>' : ''}
         </td>
-        <td><span style="font-weight:700; color:var(--primary-dark);">${courseName}</span></td>
+        <td>
+          <span style="font-weight:700; color:var(--primary-dark);">${req.groupName || courseName}</span>
+          ${req.groupDays ? '<div style="font-size:11px;color:var(--text2);">' + req.groupDays + ' — ' + (req.groupTime||'') + '</div>' : ''}
+        </td>
         <td dir="ltr" style="font-size:12px; font-family:monospace; font-weight:700;">${req.phone || '—'}</td>
         <td><span class="amount-chip">${req.amountNumber || req.amount || '0'} ج.م</span></td>
         <td style="font-size:11px; color:var(--text2);">${dateStr}</td>
@@ -753,36 +818,50 @@ function updateStats() {
 
 // ── Approve & Activate Course ──────────────────────────────
 async function approveRequest(requestId, studentId, courseId, amount, phone) {
-  if (!confirm('هل أنت متأكد من تفعيل الكورس لهذا الطالب؟')) return;
-  
-  setLoading(true);
-  try {
-    // 1. تفعيل الكورس المطلوب للطالب فقط
-    await db.collection('students').doc(studentId).update({
-      enrolledCourses: firebase.firestore.FieldValue.arrayUnion(courseId),
-      pendingCourseId: firebase.firestore.FieldValue.delete(),
-      [`payments.${courseId}`]: {
-        amount: parseFloat(amount) || 0,
-        senderPhone: phone || '—',
-        courseId,
-        verifiedAt: new Date().toISOString(),
-        verifiedBy: 'teacher',
-        status: 'approved',
-      }
-    });
+  const req = paymentRequests.find(r => r.id === requestId);
+  const isBooking = req && req.source === 'booking_form';
 
-    // 2. تحديث حالة الطلب إلى مقبول
-    await db.collection('paymentRequests').doc(requestId).update({
-      status: 'approved',
-      verifiedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    
-    showToast('✅ تم تفعيل الكورس للطالب بنجاح!', 'success-toast');
-    setLoading(false);
-  } catch (e) {
-    console.error('Approval failed:', e);
-    showToast('❌ حدث خطأ أثناء تفعيل الكورس', 'error-toast');
-    setLoading(false);
+  if (isBooking) {
+    // ── طلب حجز جديد: نولّد كود سنتر ونضيف للسيستم ──
+    if (!confirm('هل أنت متأكد من قبول الحجز وتوليد كود السنتر للطالب؟')) return;
+    setLoading(true);
+    try {
+      const { studentId: newId, centerCode } = await approveBookingRequest(db, requestId, req);
+      showToast(`✅ تم القبول! كود السنتر: ${centerCode}`, 'success-toast');
+      setLoading(false);
+    } catch (e) {
+      console.error('Booking approval failed:', e);
+      showToast('❌ حدث خطأ أثناء معالجة الحجز', 'error-toast');
+      setLoading(false);
+    }
+  } else {
+    // ── طلب كورس قديم: التفعيل العادي ──
+    if (!confirm('هل أنت متأكد من تفعيل الكورس لهذا الطالب؟')) return;
+    setLoading(true);
+    try {
+      await db.collection('students').doc(studentId).update({
+        enrolledCourses: firebase.firestore.FieldValue.arrayUnion(courseId),
+        pendingCourseId: firebase.firestore.FieldValue.delete(),
+        [`payments.${courseId}`]: {
+          amount: parseFloat(amount) || 0,
+          senderPhone: phone || '—',
+          courseId,
+          verifiedAt: new Date().toISOString(),
+          verifiedBy: 'teacher',
+          status: 'approved',
+        }
+      });
+      await db.collection('paymentRequests').doc(requestId).update({
+        status: 'approved',
+        verifiedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      showToast('✅ تم تفعيل الكورس للطالب بنجاح!', 'success-toast');
+      setLoading(false);
+    } catch (e) {
+      console.error('Approval failed:', e);
+      showToast('❌ حدث خطأ أثناء تفعيل الكورس', 'error-toast');
+      setLoading(false);
+    }
   }
 }
 
@@ -1072,6 +1151,237 @@ async function init() {
 }
 
 init();
+
+
+/* ══════════════════════════════════════════
+   TABS LOGIC
+══════════════════════════════════════════ */
+function switchTab(tab) {
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  document.getElementById('panel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  if (tab === 'bookings') loadBookingRequests();
+}
+
+/* ══════════════════════════════════════════
+   BOOKING REQUESTS
+══════════════════════════════════════════ */
+let bookingRequests = [];
+let bkFilter = 'all';
+
+async function loadBookingRequests() {
+  document.getElementById('bkBody').innerHTML =
+    '<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text2)">⏳ جاري التحميل...</td></tr>';
+  try {
+    const snap = await db.collection('bookingRequests')
+      .orderBy('createdAt', 'desc').limit(200).get();
+    bookingRequests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderBookings();
+    updateBkBadge();
+  } catch(e) {
+    // fallback بدون orderBy
+    try {
+      const snap2 = await db.collection('bookingRequests').limit(200).get();
+      bookingRequests = snap2.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderBookings();
+      updateBkBadge();
+    } catch(e2) {
+      document.getElementById('bkBody').innerHTML =
+        '<tr><td colspan="9" style="text-align:center;padding:30px;color:#ef4444">❌ خطأ في التحميل</td></tr>';
+    }
+  }
+}
+
+function updateBkBadge() {
+  const pending = bookingRequests.filter(r => r.status === 'pending').length;
+  document.getElementById('badgeBookings').textContent = pending || bookingRequests.length;
+  document.getElementById('badgeCourses').textContent =
+    (typeof paymentRequests !== 'undefined' ? paymentRequests.filter(r => r.status === 'pending').length : 0) || '—';
+}
+
+function setBkFilter(f) {
+  bkFilter = f;
+  document.querySelectorAll('.bk-filter').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderBookings();
+}
+
+function renderBookings() {
+  const list = bkFilter === 'all' ? bookingRequests
+    : bookingRequests.filter(r => r.status === bkFilter);
+
+  document.getElementById('bkCount').textContent = list.length + ' طلب';
+
+  if (!list.length) {
+    document.getElementById('bkBody').innerHTML =
+      '<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text2)">لا توجد طلبات</td></tr>';
+    return;
+  }
+
+  document.getElementById('bkBody').innerHTML = list.map((r, i) => {
+    const statusMap = {
+      pending:  { cls:'pending',  txt:'⏳ قيد المراجعة' },
+      approved: { cls:'approved', txt:'✅ تم التفعيل'   },
+      rejected: { cls:'rejected', txt:'❌ مرفوض'        },
+    };
+    const st = statusMap[r.status] || statusMap.pending;
+    const ts = r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString('ar-EG') : '—';
+
+    return `<tr>
+      <td style="font-weight:800;color:var(--text2)">${i + 1}</td>
+      <td>
+        <div style="font-weight:900;font-size:14px">${r.fullName || '—'}</div>
+        <div style="font-size:11px;color:var(--text2)">📞 ${r.studentPhone || '—'}</div>
+        <div style="font-size:11px;color:var(--text2)">👨‍👧 ${r.parentPhone || '—'}</div>
+        <div style="font-size:11px;color:var(--text2)">📍 ${r.address || '—'}</div>
+      </td>
+      <td>
+        <div style="font-weight:800">${r.groupGradeLabel || '—'}</div>
+        <div style="font-size:12px;color:var(--text2)">${r.groupName || '—'}</div>
+      </td>
+      <td style="font-size:12px">
+        <div>📅 ${r.groupDays || '—'}</div>
+        <div>🕓 ${r.groupTime || '—'}</div>
+      </td>
+      <td style="font-family:monospace;font-weight:900;font-size:15px;color:var(--primary)">${r.orderNum || '—'}</td>
+      <td style="font-family:monospace;font-size:12px">${r.transactionCode || '—'}</td>
+      <td style="font-weight:900;color:var(--primary)">${r.amountNumber || r.amount || '—'} ج.م</td>
+      <td>
+        <span class="bk-status ${st.cls}">${st.txt}</span>
+        ${r.centerCode ? '<div class="bk-code" style="margin-top:6px">' + r.centerCode + '</div>' : ''}
+      </td>
+      <td>
+        <div class="bk-actions">
+          ${r.status !== 'approved' ? `<button class="btn-ok" onclick="approveBk('${r.id}')">✅ قبول</button>` : ''}
+          ${r.status !== 'rejected' && r.status !== 'approved' ? `<button class="btn-rej" onclick="rejectBk('${r.id}')">❌ رفض</button>` : ''}
+          ${r.status === 'approved' ? '<span style="color:#059669;font-size:12px;font-weight:800">تم ✓</span>' : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ══ قبول طلب حجز ══ */
+async function approveBk(reqId) {
+  const req = bookingRequests.find(r => r.id === reqId);
+  if (!req) return;
+  if (!confirm(`قبول طلب: ${req.fullName}؟
+سيتم توليد كود سنتر تلقائياً`)) return;
+
+  try {
+    showToast('⏳ جاري المعالجة...', '');
+
+    // توليد كود سنتر فريد
+    const prefix = (req.groupId || 'G').toUpperCase().slice(0,3);
+    let centerCode, unique = false, tries = 0;
+    while (!unique && tries < 10) {
+      centerCode = `${prefix}-${Math.floor(1000+Math.random()*9000)}-${Math.floor(1000+Math.random()*9000)}`;
+      const chk = await db.collection('centerStudents').where('centerCode','==',centerCode).limit(1).get();
+      unique = chk.empty;
+      tries++;
+    }
+
+    const studentId = db.collection('centerStudents').doc().id;
+
+    const studentObj = {
+      id:           studentId,
+      name:         req.fullName,
+      phone:        req.studentPhone,
+      parentPhone:  req.parentPhone,
+      address:      req.address,
+      grade:        req.groupGrade,
+      gradeLabel:   req.groupGradeLabel,
+      groupId:      req.groupId,
+      groupName:    req.groupName,
+      groupDays:    req.groupDays,
+      groupTime:    req.groupTime,
+      centerCode,
+      qrCode:       centerCode,
+      offlineCode:  centerCode,
+      type:         'center',
+      status:       'active',
+      orderNum:     req.orderNum,
+      createdAt:    new Date().toISOString(),
+      activatedAt:  new Date().toISOString(),
+      source:       'booking_form',
+    };
+
+    const batch = db.batch();
+
+    // حفظ الطالب
+    batch.set(db.collection('centerStudents').doc(studentId), studentObj);
+    batch.set(db.collection('students').doc(studentId), studentObj, { merge: true });
+
+    // تحديث طلب الحجز
+    batch.update(db.collection('bookingRequests').doc(reqId), {
+      status: 'approved', centerCode, studentId,
+      verifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+
+    // تحديث paymentRequests لو موجود
+    if (req.bookingRequestId || req.id) {
+      const prSnap = await db.collection('paymentRequests')
+        .where('bookingRequestId','==', reqId).limit(1).get();
+      if (!prSnap.empty) {
+        batch.update(prSnap.docs[0].ref, {
+          status: 'approved', centerCode, studentId,
+          verifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+      }
+    }
+
+    // إضافة الطالب للمجموعة
+    batch.set(
+      db.collection('groups').doc(req.groupId).collection('students').doc(studentId),
+      { studentId, name: req.fullName, phone: req.studentPhone, centerCode,
+        grade: req.groupGrade, joinedAt: new Date().toISOString(), status: 'active' }
+    );
+
+    await batch.commit();
+
+    // تحديث محلي
+    const idx = bookingRequests.findIndex(r => r.id === reqId);
+    if (idx !== -1) { bookingRequests[idx].status = 'approved'; bookingRequests[idx].centerCode = centerCode; }
+    renderBookings();
+    updateBkBadge();
+
+    showToast(`✅ تم التفعيل! كود السنتر: ${centerCode}`, 'success-toast');
+
+  } catch(e) {
+    console.error(e);
+    showToast('❌ خطأ أثناء التفعيل — حاول مرة تانية', 'error-toast');
+  }
+}
+
+/* ══ رفض طلب حجز ══ */
+async function rejectBk(reqId) {
+  if (!confirm('رفض هذا الطلب؟')) return;
+  try {
+    await db.collection('bookingRequests').doc(reqId).update({
+      status: 'rejected',
+      rejectedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    const idx = bookingRequests.findIndex(r => r.id === reqId);
+    if (idx !== -1) bookingRequests[idx].status = 'rejected';
+    renderBookings();
+    showToast('تم رفض الطلب', 'error-toast');
+  } catch(e) {
+    showToast('❌ خطأ — حاول مرة تانية', 'error-toast');
+  }
+}
+
+/* ══ تحديث badge الكورسات لما يتحمّل ══ */
+const _origLoad = typeof loadCourses === 'function' ? loadCourses : null;
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    if (typeof paymentRequests !== 'undefined') {
+      document.getElementById('badgeCourses').textContent =
+        paymentRequests.filter(r => r.status === 'pending').length || paymentRequests.length;
+    }
+  }, 3000);
+});
+
 </script>
 </body>
 </html>
